@@ -1,0 +1,96 @@
+name: Update and test the cask
+
+# Twice an hour: is there a newer Sahkarmi release with its Mac files? If yes, the new cask is
+# installed with Homebrew and opened on real Mac machines (Apple Silicon and Intel). Only when
+# that works is it saved here, so `brew upgrade` never gets a release that does not start.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-cask
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Look for a new release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      version: ${{ steps.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Point the cask at the newest release with Mac files
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update-cask.mjs
+      - name: Keep the cask for the test machines
+        uses: actions/upload-artifact@v4
+        with:
+          name: cask
+          path: Casks/sahkarmi.rb
+          retention-days: 3
+
+  test:
+    name: brew install on ${{ matrix.os }}
+    needs: check
+    # A new version is always tested; so is every change pushed to this repository.
+    if: ${{ needs.check.outputs.changed == 'true' || github.event_name != 'schedule' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the new cask
+        uses: actions/download-artifact@v4
+        with:
+          name: cask
+          path: Casks
+      - name: Install with Homebrew, open, close, remove
+        run: bash scripts/test-install.sh
+      - name: Keep the picture of the open app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brew-test-${{ matrix.os }}
+          path: test-output
+          if-no-files-found: warn
+          retention-days: 14
+
+  save:
+    name: Save the tested cask
+    needs: [check, test]
+    if: ${{ needs.check.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the tested cask
+        uses: actions/download-artifact@v4
+        with:
+          name: cask
+          path: Casks
+      - name: Commit
+        run: |
+          git config user.name "Dhrubo Ganguly"
+          git config user.email "gangulydhrubo@gmail.com"
+          git add Casks/sahkarmi.rb
+          git commit -m "Sahkarmi ${{ needs.check.outputs.version }}"
+          git push

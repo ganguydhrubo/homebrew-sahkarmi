@@ -1,9 +1,9 @@
 cask "sahkarmi" do
   arch arm: "arm64", intel: "x64"
 
-  version "0.37.0"
-  sha256 arm:   "ad957eb60a268902d63fdc3c66fbbb4c14f7382f1ae06d49ee90caa976ae7243",
-         intel: "d3bc5aae4157afd332ecd2ea42410f900d94fdcdc37ccae7b459a28724fcf44d"
+  version "0.40.0"
+  sha256 arm:   "f24565057255ece4e32c69779984eab6f0454804aee9aaea1e5d2c34098656d3",
+         intel: "e45a26094684dfc4d8689b5cd31f14e3bcd850318984222fa4ae639c31956be3"
 
   url "https://github.com/ganguydhrubo/Sahkarmi/releases/download/v#{version}/Sahkarmi-#{version}-#{arch}.dmg",
       verified: "github.com/ganguydhrubo/Sahkarmi/"
